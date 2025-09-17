@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>TODO App</title>
+</head>
+<body>
+  <h1>TODO List</h1>
+
+  <input id="todoInput" placeholder="Enter todo">
+  <button onclick="addTodo()">Add</button>
+
+  <ul id="todoList"></ul>
+
+  <script>
+    const API_URL = 'http://10.21.78.181:5000/api/todos';
+
+    function loadTodos() {
+      fetch(API_URL)
+        .then(r => r.json())
+        .then(data => {
+          const list = document.getElementById('todoList');
+          list.innerHTML = '';
+          data.forEach(t => {
+            const li = document.createElement('li');
+            li.innerHTML = (t.completed ? "<s>" + t.text + "</s>" : t.text) +
+              ` <button onclick="toggle(${t.id})">Toggle</button>` +
+              ` <button onclick="del(${t.id})">Delete</button>`;
+            list.appendChild(li);
+          });
+        });
+    }
+
+    function addTodo() {
+      const input = document.getElementById('todoInput');
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: input.value })
+      }).then(() => {
+        input.value = '';
+        loadTodos();
+      });
+    }
+
+    function toggle(id) {
+      fetch(API_URL + '/' + id, { method: 'PUT' }).then(loadTodos);
+    }
+
+    function del(id) {
+      fetch(API_URL + '/' + id, { method: 'DELETE' }).then(loadTodos);
+    }
+
+    loadTodos();
+  </script>
+</body>
+</html>
