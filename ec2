@@ -1,0 +1,123 @@
+Step 1: Setup MySQL (DB EC2) 
+1. Launch Ubuntu EC2 for MySQL.
+2. Install MySQL: 
+	sudo apt update
+ 	sudo apt install mysql-server-y
+ 	sudo systemctl start mysql
+ 	sudo systemctl enable mysql
+  
+3. Configure MySQL to allow remote connections: 
+	sudo nano /etc/mysql/mysql.conf.d/mysqld.cnf
+Change bind-address = 0.0.0.0 Restart MySQL:
+	sudo systemctl restart mysql
+
+4. Create database and user:
+	mysql-u root-p
+ 	CREATE DATABASE studentdb;
+ 	CREATE USER 'studentuser'@'%' IDENTIFIED BY 'password123';
+ 	GRANT ALL PRIVILEGES ON studentdb.* TO 'studentuser'@'%';
+ 	FLUSH PRIVILEGES;
+ 	USE studentdb;
+ 	CREATE TABLE students (
+ 	id INT PRIMARY KEY,
+ 	name VARCHAR(50),
+ 	age INT,
+ 	department VARCHAR(50)
+ 	);
+ 	INSERT INTO students VALUES (1, 'Ravi', 21, 'CSE');
+ 	INSERT INTO students VALUES (2, 'Meena', 22, 'IT');
+5. Security Group: Allow 3306 from Backend EC2 private IP.
+
+Step 2: Setup Backend (Node.js EC2) 1. Launch Ubuntu EC2 for backend. 2. Install Node.js: 
+	sudo apt update
+ 	sudo apt install nodejs npm-y
+
+3. Create project: 
+	mkdir ~/student-api
+ 	cd ~/student-api
+ 	npm init-y
+ 	npm install express mysql2 cors
+
+4. server.js: 
+	const express = require("express");
+ 	const cors = require("cors");
+ 	const mysql = require("mysql2");
+ 	const app = express();
+ 	const port = 3000;
+ 	app.use(cors({
+ 		origin: "http://<frontend-public-ip>"
+ 		}));
+ 	const connection = mysql.createConnection({
+ 		host: "172.31.xx.xx", // DB EC2 private IP
+ 		user: "studentuser",
+ 		password: "password123",
+ 		database: "studentdb"
+ 	});
+ 	connection.connect(err => {
+ 		if (err) { console.error("Database connection failed:", err); return; }
+ 		console.log("Connected to MySQL!");
+ 	});
+ 	app.get("/students/:id", (req, res) => {
+ 		const studentId = req.params.id;
+ 		connection.query("SELECT * FROM students WHERE id = ?", [studentId], (err,results) => {
+ 			if (err) return res.status(500).send("Database error");
+ 			if (results.length === 0) return res.status(404).send("Student not found");
+ 			res.json(results[0]);
+ 		});
+ 	});
+	app.listen(port, "0.0.0.0", () => {
+ 		console.log(`Server running on port ${port}`);
+ 	});
+
+5. Start backend: 
+	node server.js
+
+6. Security Group: Allow port 3000 only from Frontend EC2 private IP.
+
+
+Step 3: Setup Frontend (HTML EC2) 1. Launch Ubuntu EC2 for frontend. 2. Install Apache: 
+	sudo apt update
+ 	sudo apt install apache2-y
+
+3. Create index.html in /var/www/html/: 
+	<!DOCTYPE html>
+ 	<html lang="en">
+ 	<head>
+ 		<meta charset="UTF-8">
+ 		<title>Student Details</title>
+ 	</head>
+ 	<body>
+ 		<h1>Find Student Details</h1>
+ 		<input type="number" id="studentId" placeholder="Enter ID">
+ 		<button onclick="getStudent()">Search</button>
+ 		<div id="result"></div>
+ 			<script>
+ 				async function getStudent() {
+ 				const id = document.getElementById("studentId").value;
+ 				if (!id) return alert("Enter ID!");
+ 				const backendUrl = "http://<backend-private-ip>:3000/students/" + id;
+ 				try {
+ 					const res = await fetch(backendUrl);
+ 					const data = await res.json();
+ 					document.getElementById("result").innerHTML = `
+          <strong>ID:</strong> ${data.id}<br>
+          <strong>Name:</strong> ${data.name}<br>
+          <strong>Age:</strong> ${data.age}<br>
+          <strong>Department:</strong> ${data.department}
+  				  `;
+ 				} catch (err) {
+ 			document.getElementById("result").innerHTML = "Error fetching student";
+ 			}		
+ 		}	
+ 	</script>
+ 	</body>
+ 	</html>
+  
+  
+4. Security Group: Allow HTTP port 80 from anywhere.
+ Step 4: Networking & Security | EC2 | Port | Source | |-----|------|--------| | DB | 3306 | Backend EC2 private
+ IP | | Backend | 3000 | Frontend EC2 private IP | | Frontend | 80 | 0.0.0.0/0 | - Backend listens on 0.0.0.0 
+Frontend calls backend via private IP - CORS allows only frontend EC2
+ Step 5: Test 1. Open browser → http://<frontend-public-ip> 2. Enter 1 → Should display student Ravi 3. Enter
+ 2 → Should display student Meena
+
