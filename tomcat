@@ -1,0 +1,164 @@
+
+---
+
+# ✅ **Deploying Apache Tomcat on AWS EC2 (Amazon Linux)**
+
+### 👩‍💻 For teaching, demo, or lab submission
+
+---
+
+## 1️⃣ Launch EC2 Instance & Connect via SSH
+
+1. Launch an EC2 instance using **Amazon Linux 2 AMI**.
+2. Choose **t2.micro**, and create or use an existing key pair.
+3. In **Security Group**, add inbound rules:
+
+   * **SSH**: Port 22 → My IP or 0.0.0.0/0
+   * **HTTP (Tomcat)**: Port 8080 → My IP or 0.0.0.0/0
+4. Once instance is running, connect via terminal:
+
+```bash
+ssh -i your-key.pem ec2-user@<your-ec2-public-ip>
+```
+
+---
+
+## 2️⃣ Install Java (Amazon Corretto)
+
+Install Java 17:
+
+```bash
+sudo yum install java-17-amazon-corretto -y
+```
+
+If Java 17 fails, use Java 8:
+
+```bash
+sudo yum install java-1.8.0-openjdk -y
+```
+
+Verify:
+
+```bash
+java -version
+```
+
+---
+
+## 3️⃣ Install Apache Tomcat 9
+
+### Download Tomcat:
+
+```bash
+wget https://dlcdn.apache.org/tomcat/tomcat-9/v9.0.107/bin/apache-tomcat-9.0.107.tar.gz
+```
+
+### Extract & move to /opt:
+
+```bash
+sudo tar -xzf apache-tomcat-9.0.107.tar.gz
+sudo mv apache-tomcat-9.0.107 /opt/tomcat9
+```
+
+---
+
+## 4️⃣ Fix Permissions
+
+```bash
+sudo chown -R ec2-user:ec2-user /opt/tomcat9
+sudo chmod -R 755 /opt/tomcat9
+```
+
+---
+
+## 5️⃣ Start Tomcat Manually
+
+```bash
+cd /opt/tomcat9/bin
+chmod +x *.sh
+./startup.sh
+```
+
+To stop later:
+
+```bash
+./shutdown.sh
+```
+
+---
+
+## 6️⃣ Open Port 8080 in AWS
+
+Go to:
+
+* EC2 → Instances → Security Groups → Edit Inbound Rules
+* Add Rule:
+
+  * **Type**: Custom TCP
+  * **Port**: 8080
+  * **Source**: 0.0.0.0/0 or My IP
+* Save
+
+---
+
+## 7️⃣ Create a Sample HTML or JSP App
+
+### HTML Example:
+
+```bash
+cd /opt/tomcat9/webapps
+mkdir myapp
+cd myapp
+nano index.html
+```
+
+Paste:
+
+```html
+<h1>Hello from Tomcat!</h1>
+```
+
+### JSP Example:
+
+```bash
+nano index.jsp
+```
+
+Paste:
+
+```jsp
+<%@ page import="java.util.Date" %>
+<html>
+  <body>
+    <h2>Hello from JSP!</h2>
+    <p>Current Time: <%= new Date() %></p>
+  </body>
+</html>
+```
+
+Restart Tomcat:
+
+```bash
+./shutdown.sh
+./startup.sh
+```
+
+---
+
+## 8️⃣ Access in Browser
+
+Open:
+
+```
+http://<your-ec2-public-ip>:8080/myapp/index.html
+```
+
+Or:
+
+```
+http://<your-ec2-public-ip>:8080/myapp/index.jsp
+```
+
+---
+
+
